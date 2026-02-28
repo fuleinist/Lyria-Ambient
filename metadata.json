@@ -1,0 +1,5 @@
+{
+  "name": "Lyria Ambient",
+  "description": "The Living Ambient Synthesizer - Generates evolving ambient music based on your camera feed and style preferences.",
+  "requestFramePermissions": ["camera"]
+}
