@@ -1,5 +1,6 @@
 export class AudioStreamer {
   private audioContext: AudioContext | null = null;
+  private analyser: AnalyserNode | null = null;
   private nextStartTime: number = 0;
   private isPlaying: boolean = false;
   private sampleRate: number = 44100;
@@ -13,6 +14,10 @@ export class AudioStreamer {
       this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)({
         sampleRate: this.sampleRate,
       });
+      this.analyser = this.audioContext.createAnalyser();
+      this.analyser.fftSize = 64; // Low resolution for pixel art
+      this.analyser.smoothingTimeConstant = 0.8;
+      this.analyser.connect(this.audioContext.destination);
     }
     if (this.audioContext.state === 'suspended') {
       await this.audioContext.resume();
@@ -25,14 +30,22 @@ export class AudioStreamer {
     if (this.audioContext) {
       this.audioContext.close();
       this.audioContext = null;
+      this.analyser = null;
     }
     this.isPlaying = false;
     this.nextStartTime = 0;
   }
 
+  getAudioData(): Uint8Array {
+    if (!this.analyser) return new Uint8Array(0);
+    const dataArray = new Uint8Array(this.analyser.frequencyBinCount);
+    this.analyser.getByteFrequencyData(dataArray);
+    return dataArray;
+  }
+
   // Expects base64 string of Int16 PCM data
   processChunk(base64Data: string) {
-    if (!this.audioContext || !this.isPlaying) return;
+    if (!this.audioContext || !this.isPlaying || !this.analyser) return;
 
     const binaryString = window.atob(base64Data);
     const len = binaryString.length;
@@ -55,7 +68,8 @@ export class AudioStreamer {
 
     const source = this.audioContext.createBufferSource();
     source.buffer = audioBuffer;
-    source.connect(this.audioContext.destination);
+    // Connect to analyser instead of destination directly
+    source.connect(this.analyser);
 
     // Schedule playback
     const currentTime = this.audioContext.currentTime;

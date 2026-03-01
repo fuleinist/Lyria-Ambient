@@ -10,7 +10,7 @@ const client = new GoogleGenAI({ apiKey, apiVersion: "v1alpha" });
 export async function analyzeImage(base64Image: string): Promise<string> {
   try {
     const response = await client.models.generateContent({
-      model: "gemini-2.5-flash-image",
+      model: "gemini-3.1-flash-image-preview",
       contents: {
         parts: [
           {
@@ -20,7 +20,7 @@ export async function analyzeImage(base64Image: string): Promise<string> {
             },
           },
           {
-            text: "Describe the mood and atmosphere of this image in 5 words or less. Focus on feelings and colors. Example: 'Warm, cozy, sunset, calm, orange'.",
+            text: "Describe the mood and the main objects of this image in 5 words or less. Focus on feelings, objects and colors. Example: 'Cozy coffee shop, warm, brown; ocean, blue, calm; home office, warm, white'.",
           },
         ],
       },

@@ -4,6 +4,7 @@ import { AudioStreamer } from './services/audioStreamer';
 import { analyzeImage, connectToMusic } from './services/gemini';
 import { motion } from 'motion/react';
 import { Play, Square, Music, Camera, Loader2 } from 'lucide-react';
+import { PixelBackground } from './components/PixelBackground';
 
 const STYLES = [
   "Jazz", "Soul", "R&B", "J-Pop", "Classical", "Chinese", "Japanese", "Folk", "Ambient", "Lo-Fi"
@@ -13,6 +14,8 @@ export default function App() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentMood, setCurrentMood] = useState<string>("");
   const [selectedStyle, setSelectedStyle] = useState<string>("Ambient");
+  const [bpm, setBpm] = useState<number>(90);
+  const [temperature, setTemperature] = useState<number>(1.0);
   const [error, setError] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(false);
 
@@ -20,6 +23,32 @@ export default function App() {
   const audioStreamerRef = useRef<AudioStreamer | null>(null);
   const musicSessionRef = useRef<any>(null);
   const analysisIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  const updateConfig = async (newBpm: number, newTemp: number) => {
+    if (!musicSessionRef.current) return;
+    try {
+      await musicSessionRef.current.setMusicGenerationConfig({
+        musicGenerationConfig: {
+          bpm: newBpm,
+          temperature: newTemp,
+        },
+      });
+    } catch (err) {
+      console.error("Failed to update config:", err);
+    }
+  };
+
+  const handleBpmChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newBpm = parseInt(e.target.value);
+    setBpm(newBpm);
+    if (isPlaying) updateConfig(newBpm, temperature);
+  };
+
+  const handleTemperatureChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newTemp = parseFloat(e.target.value);
+    setTemperature(newTemp);
+    if (isPlaying) updateConfig(bpm, newTemp);
+  };
 
   const handleStart = async () => {
     try {
@@ -60,15 +89,15 @@ export default function App() {
       // 4. Set Config
       await session.setMusicGenerationConfig({
         musicGenerationConfig: {
-          bpm: 90,
-          temperature: 1.0,
+          bpm: bpm,
+          temperature: temperature,
         },
       });
 
       // 5. Start Music Generation
       await session.play();
 
-      // 5. Start Image Analysis Loop
+      // 6. Start Image Analysis Loop
       startAnalysisLoop();
 
       setIsPlaying(true);
@@ -149,8 +178,15 @@ export default function App() {
   }, [selectedStyle]);
 
   return (
-    <div className="min-h-screen bg-neutral-900 text-white font-sans selection:bg-indigo-500/30">
-      <div className="max-w-4xl mx-auto p-6 flex flex-col gap-8">
+    <div className="min-h-screen bg-neutral-900 text-white font-sans selection:bg-indigo-500/30 relative overflow-hidden">
+      <PixelBackground 
+        mood={currentMood} 
+        isPlaying={isPlaying} 
+        audioStreamer={audioStreamerRef.current} 
+        bpm={bpm}
+      />
+      
+      <div className="relative z-10 max-w-4xl mx-auto p-6 flex flex-col gap-8">
         
         {/* Header */}
         <header className="flex items-center justify-between border-b border-white/10 pb-6">
@@ -239,6 +275,42 @@ export default function App() {
                     <span className="block text-sm font-medium">{style}</span>
                   </button>
                 ))}
+              </div>
+            </div>
+
+            <div className="p-6 bg-neutral-800/30 rounded-2xl border border-white/5">
+              <h3 className="text-sm font-mono text-neutral-500 uppercase tracking-widest mb-4">Controls</h3>
+              <div className="space-y-4">
+                <div>
+                  <div className="flex justify-between text-sm mb-2">
+                    <span className="text-neutral-400">BPM</span>
+                    <span className="text-white font-mono">{bpm}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="60"
+                    max="180"
+                    step="1"
+                    value={bpm}
+                    onChange={handleBpmChange}
+                    className="w-full h-2 bg-neutral-700 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-sm mb-2">
+                    <span className="text-neutral-400">Temperature</span>
+                    <span className="text-white font-mono">{temperature.toFixed(1)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.0"
+                    max="2.0"
+                    step="0.1"
+                    value={temperature}
+                    onChange={handleTemperatureChange}
+                    className="w-full h-2 bg-neutral-700 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                  />
+                </div>
               </div>
             </div>
 
